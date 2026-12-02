@@ -16,7 +16,7 @@ ARG ver_flower=0.16.1b4
 ARG ver_servicegraph=0.16.0
 ARG ver_tvm=0.16.1b4
 ARG ver_hydra=0.16.0
-ARG ver_ray=0.16.0
+ARG ver_ray=0.16.1b4
 
 # Set working dir
 WORKDIR /app/
