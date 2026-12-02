@@ -6,34 +6,11 @@ FROM python:3.12
 # Repo info
 LABEL org.opencontainers.image.source=https://github.com/scc-digitalhub/digitalhub-sdk-wrapper-hera
 
-ARG ver_sdk=0.16.1b4
-ARG ver_python=0.16.1b4
-ARG ver_container=0.16.1b4
-ARG ver_modelserve=0.16.1b5
-ARG ver_dbt=0.16.1b4
-ARG ver_hera=0.16.1b4
-ARG ver_flower=0.16.1b4
-ARG ver_servicegraph=0.16.1b4
-ARG ver_tvm=0.16.1b4
-ARG ver_hydra=0.16.1b4
-ARG ver_ray=0.16.1b4
-
 # Set working dir
 WORKDIR /app/
 
-# Install digitalhub-core
-RUN python -m pip install "digitalhub==${ver_sdk}" \
-                          "digitalhub-runtime-hera[local]==${ver_hera}" && \
-    python -m pip install "digitalhub-runtime-python==${ver_python}" \
-                          "digitalhub-runtime-container==${ver_container}"  \
-                          "digitalhub-runtime-modelserve==${ver_modelserve}" \
-                          "digitalhub-runtime-flower==${ver_flower}" \
-                          "digitalhub-runtime-dbt==${ver_dbt}" \
-                          "digitalhub-runtime-servicegraph==${ver_servicegraph}" \
-                          "digitalhub-runtime-tvm==${ver_tvm}" \
-                          "digitalhub-runtime-hydra==${ver_hydra}" \
-                          "digitalhub-runtime-ray==${ver_ray}" \
-                          --no-deps
+# Install SDK and runtimes
+RUN python -m pip install "digitalhub-installer[localhera]>=0.16.1b4, <0.17"
 
 # Copy wrapper and set entry point
 COPY wrapper.py /app/
