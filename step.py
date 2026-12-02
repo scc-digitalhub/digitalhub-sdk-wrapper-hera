@@ -7,24 +7,25 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import time
 import typing
 
-import digitalhub_runtime_hera # noqa: F401
-from digitalhub.entities._base.entity.entity import Entity
+import digitalhub_runtime_hera  # noqa: F401
 from digitalhub.entities._commons.enums import Relationship, State
 from digitalhub.entities.function.crud import get_function
 from digitalhub.entities.run.crud import get_run
 from digitalhub.factory.entity import entity_factory
 from digitalhub.runtimes.enums import RuntimeEnvVar
+from digitalhub.utils.exceptions import EntityError
 from digitalhub.utils.logger.logger import get_logger
-
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities.function._base.entity import Function
     from digitalhub.entities.run._base.entity import Run
 
 logger = get_logger(__file__)
+
 
 def _write_output(key: str, value: str) -> None:
     """
@@ -46,7 +47,7 @@ def _write_output(key: str, value: str) -> None:
     path = os.path.join(base, key)
 
     # Check if the path is safe
-    if not base == os.path.commonpath((base, os.path.abspath(path))):
+    if base != os.path.commonpath((base, os.path.abspath(path))):
         logger.info(f"Path traversal is not allowed, ignoring: {path} / {key}")
         return
 
@@ -58,7 +59,7 @@ def _write_output(key: str, value: str) -> None:
             fp.write(value)
         logger.info(f"File written: {path}, size: {os.stat(path).st_size}")
     except Exception as e:
-        logger.info(f"Failed to write output file {path}: {repr(e)}")
+        logger.info(f"Failed to write output file {path}: {e!r}")
 
 
 def _export_outputs(run: Run) -> None:
@@ -73,25 +74,10 @@ def _export_outputs(run: Run) -> None:
     try:
         _write_output("run_id", run.id)
     except Exception as e:
-        logger.info(f"Failed writing run_id to temp file. Ignoring ({repr(e)})")
-
-    if not hasattr(run, "outputs"):
-        return
+        logger.info(f"Failed writing run_id to temp file. Ignoring ({e!r})")
 
     # Process output entities
-    results = {}
-    for prop, val in run.outputs().items():
-        target_output = f"entity_{prop}"
-        # Extract key or value depending on type
-        if isinstance(val, str):
-            results[target_output] = val
-        elif isinstance(val, Entity):
-            results[target_output] = val.key
-        elif isinstance(val, dict) and "key" in val:
-            results[target_output] = val["key"]
-        else:
-            logger.info(f"Unknown output type for {prop}: {type(val)}")
-            continue
+    results = {f"entity_{prop}": key for prop, key in run.outputs(as_key=True).items()}
 
     for key, value in results.items():
         _write_output(key, value)
@@ -115,8 +101,8 @@ def _parse_exec_entity(entity_key: str) -> Function:
     try:
         return get_function(entity_key)
     except Exception as e:
-        logger.info(f"Step failed: Error getting function: {str(e)}")
-        exit(1)
+        logger.info(f"Step failed: Error getting function: {e!s}")
+        sys.exit(1)
 
 
 def _wait_for_run(run: Run) -> None:
@@ -153,10 +139,10 @@ def _wait_for_run(run: Run) -> None:
 
         # If an exception occurs, log it and retry if attempts remain
         except Exception as e:
-            logger.info(f"Attempt {attempt + 1}/{max_attempts} failed: {repr(e)}")
+            logger.info(f"Attempt {attempt + 1}/{max_attempts} failed: {e!r}")
             if attempt == max_attempts - 1:
                 logger.info("All retry attempts exhausted")
-                raise e
+                raise
 
 
 def execute_step(
@@ -188,12 +174,15 @@ def execute_step(
     action = exec_kwargs.pop("action", None)
     if action is None:
         logger.info("Step failed: action argument is required.")
-        exit(1)
+        sys.exit(1)
 
     run_kind = entity_factory.get_run_kind_from_action(func.kind, action)
 
-    # Create or update new task
-    task = func._get_or_create_task(action)
+    # Get or create the task
+    try:
+        task = func.get_task(action)
+    except EntityError:
+        task = func.new_task(action)
 
     # Remove execution flags
     exec_kwargs.pop("local_execution", None)
@@ -213,7 +202,7 @@ def execute_step(
     # Check for errors
     if run.status.state == State.ERROR.value:
         logger.info("Step failed: " + run.status.state)
-        exit(1)
+        sys.exit(1)
 
     logger.info("Step ended with state: " + run.status.state)
 
