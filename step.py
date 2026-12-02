@@ -14,6 +14,7 @@ import typing
 import digitalhub_runtime_hera  # noqa: F401
 from digitalhub.entities._commons.enums import Relationship, State
 from digitalhub.entities.function.crud import get_function
+from digitalhub.entities.run._base.entity import EntityIORunMixin
 from digitalhub.entities.run.crud import get_run
 from digitalhub.factory.entity import entity_factory
 from digitalhub.runtimes.enums import RuntimeEnvVar
@@ -75,6 +76,9 @@ def _export_outputs(run: Run) -> None:
         _write_output("run_id", run.id)
     except Exception as e:
         logger.info(f"Failed writing run_id to temp file. Ignoring ({e!r})")
+
+    if not isinstance(run, EntityIORunMixin):
+        return
 
     # Process output entities
     results = {f"entity_{prop}": key for prop, key in run.outputs(as_key=True).items()}
@@ -189,7 +193,7 @@ def execute_step(
     exec_kwargs.pop("wait", None)
 
     # Create run from task
-    run = task.run(run_kind, save=False, local_execution=False, **exec_kwargs)
+    run = task.run(run_kind, save=False, **exec_kwargs)
 
     # Set as run's parent and workflow relationship
     run.add_relationship(Relationship.STEP_OF.value, workflow_run_key)
