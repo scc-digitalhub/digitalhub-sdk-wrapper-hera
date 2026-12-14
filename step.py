@@ -12,18 +12,19 @@ import time
 import typing
 
 import digitalhub_runtime_hera  # noqa: F401
-from digitalhub.entities._commons.enums import Relationship, State
-from digitalhub.entities.function.crud import get_function
-from digitalhub.entities.run._base.entity import EntityIORunMixin
-from digitalhub.entities.run.crud import get_run
-from digitalhub.factory.entity import entity_factory
-from digitalhub.runtimes.enums import RuntimeEnvVar
-from digitalhub.utils.exceptions import EntityError
-from digitalhub.utils.logger.logger import get_logger
+from digitalhub import get_function, get_run
+from digitalhub.plugins import (
+    EntityError,
+    EntityIORunMixin,
+    Relationship,
+    RuntimeEnvVar,
+    State,
+    entity_factory,
+    get_logger,
+)
 
 if typing.TYPE_CHECKING:
-    from digitalhub.entities.function._base.entity import Function
-    from digitalhub.entities.run._base.entity import Run
+    from digitalhub.plugins import Function, Run
 
 logger = get_logger(__file__)
 
